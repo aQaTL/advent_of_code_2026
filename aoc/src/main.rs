@@ -61,9 +61,18 @@ fn download_input_for_day(args: &Args, credentials: &Credentials) -> Result<()> 
 }
 
 fn create_file_for_day(args: &Args) -> Result<()> {
-	let file_file_path = format!("src/bin/day_{day}.rs", day = args.day);
+	let file_file_path = format!("day_{day}/src/main.rs", day = args.day);
 	if std::fs::exists(&file_file_path)? {
 		eprintln!("file ({file_file_path}) already exists");
+	}
+	
+	let exit_status = std::process::Command::new("cargo")
+		.arg("new")
+		.arg(format!("day_{day}", day = args.day))
+		.spawn()?
+		.wait()?;
+	if !exit_status.success() {
+		return Err("cargo failed".into());
 	}
 
 	let input_file_path = format!("inputs/day_{day}.txt", day = args.day);

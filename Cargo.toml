@@ -1,8 +1,6 @@
-[package]
-name = "advent_of_code_2026"
-version = "0.1.0"
-edition = "2024"
+[workspace]
+resolver = "3"
 
-[dependencies]
-pico-args = "0.5.0"
-ureq = { version = "3.5.2", default-features = false, features = ["native-tls"] }
+members = ["aoc", "day_1"]
+
+[workspace.dependencies]
