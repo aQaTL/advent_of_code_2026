@@ -65,7 +65,7 @@ fn create_file_for_day(args: &Args) -> Result<()> {
 	if std::fs::exists(&file_file_path)? {
 		eprintln!("file ({file_file_path}) already exists");
 	}
-	
+
 	let exit_status = std::process::Command::new("cargo")
 		.arg("new")
 		.arg(format!("day_{day}", day = args.day))
