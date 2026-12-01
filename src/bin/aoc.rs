@@ -68,7 +68,7 @@ fn create_file_for_day(args: &Args) -> Result<()> {
 
 	let input_file_path = format!("inputs/day_{day}.txt", day = args.day);
 	let file = format!(
-		r#"
+		r##"
 fn main() {{
 	let input = std::fs::read_to_string("{}").unwrap();
 	println!("Part 1: {{}}", part_1(&input).unwrap());
@@ -84,7 +84,27 @@ fn part_2(input: &str) -> Result<i64, Box<dyn std::error::Error>> {{
 
 	todo!()
 }}
-"#,
+
+#[cfg(test)]
+mod tests {{
+	const INPUT: &str = r#"
+"#;
+
+	#[test]
+	fn part_1() {{
+		let result = super::part_1(INPUT).unwrap();
+		let expected = 0;
+		assert_eq!(result, expected);
+	}}
+
+	#[test]
+	fn part_2() {{
+		let result = super::part_2(INPUT).unwrap();
+		let expected = 0;
+		assert_eq!(result, expected);
+	}}
+}}
+"##,
 		input_file_path
 	);
 
