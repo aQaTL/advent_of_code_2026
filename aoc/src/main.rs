@@ -4,6 +4,7 @@
 #[derive(Debug)]
 struct Args {
 	day: u32,
+	stages: Vec<String>,
 }
 
 const CREDENTIALS_FILE: &str = "credentials/credentials.file";
@@ -19,12 +20,26 @@ type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
 fn main() -> Result<()> {
 	let mut args = pico_args::Arguments::from_env();
 	let day: u32 = args.value_from_str("--day")?;
-	let args = Args { day };
+	let stages: Vec<String> = args
+		.opt_value_from_str("--stages")?
+		.map(|stages: String| stages.split(',').map(ToOwned::to_owned).collect())
+		.unwrap_or_default();
+	let args = Args { day, stages };
 
 	let credentials = load_credentials()?;
 
-	download_input_for_day(&args, &credentials)?;
-	create_file_for_day(&args)?;
+	if args.stages.is_empty() {
+		download_input_for_day(&args, &credentials)?;
+		create_file_for_day(&args)?;
+	} else {
+		for stage in &args.stages {
+			match stage.as_str() {
+				"input" => download_input_for_day(&args, &credentials)?,
+				"file" => create_file_for_day(&args)?,
+				_ => return Err("allowed stages: [input,file]".into()),
+			}
+		}
+	}
 
 	Ok(())
 }
