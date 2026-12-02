@@ -1,8 +1,8 @@
 fn main() {
 	let input = std::fs::read_to_string("inputs/day_2.txt").unwrap();
 	let input = input.trim();
-	println!("Part 1: {}", part_1(&input).unwrap());
-	println!("Part 2: {}", part_2(&input).unwrap());
+	println!("Part 1: {}", part_1(input).unwrap());
+	println!("Part 2: {}", part_2(input).unwrap());
 }
 
 fn part_1(input: &str) -> Result<i64, Box<dyn std::error::Error>> {
@@ -12,18 +12,16 @@ fn part_1(input: &str) -> Result<i64, Box<dyn std::error::Error>> {
 
 fn count_distances(indexes: impl Iterator<Item = i64>) -> i64 {
 	let mut distance = 0;
-	let mut idx = 0;
+	let mut prev_idx = 0;
 
-	for next_idx in indexes {
-		let delta = if next_idx > idx {
-			next_idx - idx
-		} else if next_idx < idx {
-			6 - (next_idx - idx).abs()
+	for idx in indexes {
+		let travel = if idx != prev_idx {
+			(idx - prev_idx).rem_euclid(6)
 		} else {
 			6
 		};
-		distance += delta;
-		idx = next_idx;
+		distance += travel;
+		prev_idx = idx;
 	}
 
 	distance
@@ -42,17 +40,31 @@ fn color_to_idx(b: u8) -> i64 {
 }
 
 fn part_2(input: &str) -> Result<i64, Box<dyn std::error::Error>> {
-	let mut input_idxs: Vec<i64> = input.bytes().map(color_to_idx).collect();
-	input_idxs.sort_by_key(|&n| if n == 0 { 6 } else { n });
-	input_idxs.reverse();
+	let input_idxs: Vec<i64> = input.bytes().map(color_to_idx).collect();
 
-	let distance = count_distances(input_idxs.into_iter());
-	Ok(distance)
+	let mut counts = [0_i64; 6];
+	for idx in input_idxs {
+		counts[idx as usize] += 1;
+	}
+
+	let mut distances = 0;
+	let mut last_idx = 0;
+	distances += counts[0] * 6;
+	for (idx, c) in counts.into_iter().enumerate().skip(1).rev() {
+		let idx = idx as i64;
+		if c == 0 {
+			continue;
+		}
+		let travel = (idx - last_idx).rem_euclid(6);
+		distances += travel + ((c - 1) * 6);
+		last_idx = idx;
+	}
+
+	Ok(distances)
 }
 
 #[cfg(test)]
 mod tests {
-
 	#[test]
 	fn part_1_t1() {
 		const INPUT: &str = r#"obbvb"#;
