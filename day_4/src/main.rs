@@ -4,20 +4,18 @@ fn main() {
 	println!("Part 2: {}", part_2(&input).unwrap());
 }
 
-fn part_1(input: &str) -> Result<i64, Box<dyn std::error::Error>> {
-	let mut sum_of_minimum_instructions = 0;
-
-	for line in input.lines() {
-		let bytes = line.as_bytes();
-		sum_of_minimum_instructions += minimum_instructions(bytes);
-	}
-
-	Ok(sum_of_minimum_instructions)
+fn part_1(input: &str) -> Result<usize, Box<dyn std::error::Error>> {
+	Ok(input
+		.lines()
+		.map(|line| minimum_instructions(line.as_bytes()))
+		.sum::<usize>())
 }
 
-fn minimum_instructions(b: &[u8]) -> i64 {
+fn minimum_instructions(b: &[u8]) -> usize {
+	let mut instruction: Vec<u8> = Vec::with_capacity(b.len());
 	'l: for instruction_count in 1.. {
-		let mut instruction: Vec<u8> = b[0..instruction_count].to_vec();
+		instruction.clear();
+		instruction.extend_from_slice(&b[0..instruction_count]);
 
 		for chunk in b[instruction_count..].chunks(instruction_count) {
 			for (chunk_b, chunk_i) in chunk.into_iter().zip(&mut instruction) {
@@ -33,12 +31,12 @@ fn minimum_instructions(b: &[u8]) -> i64 {
 			}
 		}
 
-		return instruction_count as i64;
+		return instruction_count;
 	}
-	todo!()
+	unreachable!()
 }
 
-fn part_2(input: &str) -> Result<i64, Box<dyn std::error::Error>> {
+fn part_2(input: &str) -> Result<usize, Box<dyn std::error::Error>> {
 	Ok(part_1(&input.trim().replace('\n', ""))?)
 }
 
