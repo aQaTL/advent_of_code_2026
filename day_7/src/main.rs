@@ -1,24 +1,27 @@
-use std::{collections::{HashMap, HashSet, VecDeque}, sync::Arc};
+use std::{
+	collections::{HashMap, HashSet, VecDeque},
+	sync::Arc,
+};
 
 use itertools::Itertools;
 
 fn main() {
 	let input = std::fs::read_to_string("inputs/day_7.txt").unwrap();
-	let part_1_ans = part_1(&input).unwrap();
-	println!("Part 1: {},{}", part_1_ans.0, part_1_ans.1);
+	// let part_1_ans = part_1(&input).unwrap();
+	// println!("Part 1: {},{}", part_1_ans.0, part_1_ans.1);
 	let part_2_ans = part_2(&input).unwrap();
 	println!("Part 2: {},{}", part_2_ans.0, part_2_ans.1);
 }
 
-fn part_1(input: &str) -> Result<(i64, i64), Box<dyn std::error::Error>> {
-	let mut instructions = parse_instructions(input);
-	let shovel_coord = find_by_name(&mut instructions, "SHOVEL");
+//fn part_1(input: &str) -> Result<(i64, i64), Box<dyn std::error::Error>> {
+//    let mut instructions = parse_instructions(input);
+//    let shovel_coord = find_by_name(&mut instructions, "SHOVEL");
+//
+//    Ok(shovel_coord)
+//}
 
-	Ok(shovel_coord)
-}
-
-fn parse_instructions(input: &str) -> HashMap<String, Rule> {
-	let mut instructions = HashMap::new();
+fn parse_instructions(input: &str) -> HashMap<String, Vec<Rule>> {
+	let mut instructions = HashMap::<String, Vec<Rule>>::new();
 	for line in input.lines() {
 		let mut s = line.split(' ');
 		let name = s.next().unwrap();
@@ -51,12 +54,12 @@ fn parse_instructions(input: &str) -> HashMap<String, Rule> {
 				Rule::AtFrom { delta, from }
 			}
 		};
-		instructions.insert(name.to_owned(), rule);
+		instructions.entry(name.to_owned()).or_default().push(rule);
 	}
 	instructions
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 enum Rule {
 	At {
 		coord: (i64, i64),
@@ -66,6 +69,7 @@ enum Rule {
 		from: Arc<String>,
 	},
 	Between(Arc<String>, Arc<String>),
+	AfterInLine(Arc<String>, Arc<String>),
 }
 
 fn find_by_name(instructions: &mut HashMap<String, Rule>, name: &str) -> (i64, i64) {
@@ -85,6 +89,7 @@ fn find_by_name(instructions: &mut HashMap<String, Rule>, name: &str) -> (i64, i
 			let y = (coord_1.1 + coord_2.1) / 2;
 			(x, y)
 		}
+		_ => panic!(),
 	}
 }
 
@@ -116,24 +121,132 @@ fn part_2(input: &str) -> Result<(i64, i64), Box<dyn std::error::Error>> {
 }
 
 fn find_by_name_2(
-	instructions: &mut HashMap<String, Rule>,
-	name: &str,
+	instructions: &mut HashMap<String, Vec<Rule>>,
+	name_unused: &str,
 	look_inside: bool,
-	visited: &mut HashSet<String>,
+	visited: &mut HashSet<Arc<String>>,
 ) -> (i64, i64) {
-	println!("find {name} ({look_inside})");
+	//println!("find {name} ({look_inside})");
 
-	let mut queue = VecDeque::new();
+	let mut queue = VecDeque::<Arc<String>>::new();
 
-	queue.push("X".to_string());
-	visited.insert("X".to_string());
+	queue.push_back("X".to_string().into());
+	visited.insert("X".to_string().into());
+
+	//let mut resolved_instructions = HashMap::<Arc<String>, (i64, i64)>::new();
 
 	while !queue.is_empty() {
-	    let curr = queue.pop_front().unwrap();
+		//println!("queue len: {}", queue.len());
+		println!("queue : {:?} visited : {visited:?}", queue);
+		let curr = queue.pop_front().unwrap();
+		//visited.insert(curr.clone());
 
+		match instructions.get(curr.as_str()) {
+			Some(rules) if !visited.contains(&*curr) => {
+				for rule in rules {
+					match rule {
+						Rule::At { .. } => (),
+						Rule::Between(a, b) => {
+							if !visited.contains(a) {
+								queue.push_back(a.clone());
+							}
+							if !visited.contains(b) {
+								queue.push_back(b.clone());
+							}
+						}
+						Rule::AfterInLine(a, b) => {
+							if !visited.contains(a) {
+								queue.push_back(a.clone());
+							}
+							if !visited.contains(b) {
+								queue.push_back(b.clone());
+							}
+						}
+						Rule::AtFrom { from, .. } => {
+							if !visited.contains(from) {
+								queue.push_back(from.clone());
+							}
+						}
+					}
+				}
+				visited.insert(curr);
+			}
+			_ => {
+				let mut i = 0;
+				for (r_name, rules) in instructions.iter() {
+					i += 1;
+					if visited.contains(r_name) {
+						continue;
+					}
 
+					let rules = rules.to_vec();
+					for rule in rules {
+						match rule {
+							Rule::Between(name_1, name_2) => {
+								println!(
+									"checking {curr} for rule {r_name} with {name_1} and {name_2}"
+								);
+								if name_1 == curr {
+									println!(
+										"found for {curr} rule {r_name} with {name_1} and {name_2}"
+									);
+									queue.push_back(Arc::new(r_name.to_owned()));
+									queue.push_back(Arc::clone(&name_2));
+									let r_name = Arc::new(r_name.to_owned());
+									instructions
+										.entry(String::clone(&*curr))
+										.or_default()
+										.push(Rule::AfterInLine(r_name.clone(), name_2.clone()));
+									visited.insert(r_name);
+								} else if name_2 == curr {
+									println!(
+										"found2 for {curr} rule {r_name} with {name_1} and {name_2}"
+									);
+									queue.push_back(Arc::new(r_name.to_owned()));
+									queue.push_back(Arc::clone(&name_1));
+									let r_name = Arc::new(r_name.to_owned());
+									instructions
+										.entry(String::clone(&*curr))
+										.or_default()
+										.push(Rule::AfterInLine(r_name.clone(), name_1.clone()));
+									visited.insert(r_name);
+								} else {
+									continue;
+								}
+
+								break;
+							}
+							Rule::AfterInLine(name_1, name_2) => {
+								if name_1 == curr || name_2 == curr {
+									panic!("weird {r_name}");
+								}
+							}
+							Rule::At { .. } => (),
+							Rule::AtFrom { delta, from } => {
+								if from == curr {
+									let delta = (delta.0 * -1, delta.1 * -1);
+									instructions.entry(String::clone(&*curr)).or_default().push(
+										Rule::AtFrom {
+											delta,
+											from: Arc::new(r_name.to_owned()),
+										},
+									);
+									break;
+								}
+							}
+						}
+					}
+				}
+				println!(
+					"iterated {i} items over instructions of len {}",
+					instructions.len()
+				);
+			}
+		}
 	}
+	println!("Done");
 
+	find_by_name_3(instructions, "X")
 
 	// 	let Some(rule) = instructions.get(&*name).cloned() else {
 	// 		let (r_name, rule) = instructions
@@ -161,18 +274,46 @@ fn find_by_name_2(
 	// 		let y = (coord_1.1 * 2) - coord_2.1;
 	// 		return (x, y);
 	// 	};
-	let rule = instructions.get(&*name).cloned().unwrap();
-	match rule {
+
+	// let rule = instructions.get(&*name).cloned().unwrap();
+	// match rule {
+	// 	Rule::At { coord } => coord,
+	// 	Rule::AtFrom { delta, from } => {
+	// 		let from_coord = find_by_name_2(instructions, &Arc::clone(&from), false);
+	// 		(from_coord.0 + delta.0, from_coord.1 + delta.1)
+	// 	}
+	// 	Rule::Between(name_1, name_2) => {
+	// 		let coord_1 = find_by_name_2(instructions, &Arc::clone(&name_1), false);
+	// 		let coord_2 = find_by_name_2(instructions, &Arc::clone(&name_2), false);
+	// 		let x = (coord_1.0 + coord_2.0) / 2;
+	// 		let y = (coord_1.1 + coord_2.1) / 2;
+	// 		(x, y)
+	// 	}
+	// }
+}
+
+fn find_by_name_3(instructions: &mut HashMap<String, Vec<Rule>>, name: &str) -> (i64, i64) {
+	let Some(rules) = instructions.get(&*name).cloned() else {
+		panic!("{name} not found");
+	};
+	match rules[0].clone() {
 		Rule::At { coord } => coord,
 		Rule::AtFrom { delta, from } => {
-			let from_coord = find_by_name_2(instructions, &Arc::clone(&from), false);
+			let from_coord = find_by_name_3(instructions, &Arc::clone(&from));
 			(from_coord.0 + delta.0, from_coord.1 + delta.1)
 		}
 		Rule::Between(name_1, name_2) => {
-			let coord_1 = find_by_name_2(instructions, &Arc::clone(&name_1), false);
-			let coord_2 = find_by_name_2(instructions, &Arc::clone(&name_2), false);
+			let coord_1 = find_by_name_3(instructions, &Arc::clone(&name_1));
+			let coord_2 = find_by_name_3(instructions, &Arc::clone(&name_2));
 			let x = (coord_1.0 + coord_2.0) / 2;
 			let y = (coord_1.1 + coord_2.1) / 2;
+			(x, y)
+		}
+		Rule::AfterInLine(name_1, name_2) => {
+			let coord_1 = find_by_name_3(instructions, &Arc::clone(&name_1));
+			let coord_2 = find_by_name_3(instructions, &Arc::clone(&name_2));
+			let x = (coord_1.0 * 2) - coord_2.0;
+			let y = (coord_1.1 * 2) - coord_2.1;
 			(x, y)
 		}
 	}
